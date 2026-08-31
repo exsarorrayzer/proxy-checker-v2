@@ -1,0 +1,52 @@
+{
+  "name": "proxy-checker",
+  "productName": "Proxy Checker",
+  "version": "1.0.0",
+  "description": "High-performance async proxy checker with a lightweight dashboard.",
+  "main": "main.js",
+  "author": "Rayzer",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "https-proxy-agent": "^7.0.6",
+    "socks-proxy-agent": "^8.0.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.rayzer.proxychecker",
+    "productName": "Proxy Checker",
+    "publish": null,
+    "electronLanguages": ["en-US", "tr", "ru"],
+    "files": [
+      "main.js",
+      "server.js",
+      "static/**/*",
+      "node_modules/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Proxy Checker",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "Proxy-Checker-Setup-${version}.${ext}"
+    }
+  }
+}

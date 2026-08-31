@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Proxy Checker</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1b1e24; --panel-2: #20242b; --border: #2a2f37;
+    --text: #e8eaed; --muted: #9aa3af; --green: #4ade80; --green-dim: #22c55e;
+    --red: #f87171; --amber: #fbbf24; --radius: 10px;
+    --font: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 22px 20px 60px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 12px; }
+  .brand h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer; }
+  .brand .dot { color: var(--green); }
+  .brand .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .head-right { display: flex; align-items: center; gap: 12px; }
+  .lang-switch { display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .lang-switch button { background: transparent; border: none; color: var(--muted); padding: 6px 10px; cursor: pointer; font-size: 12px; font-weight: 600; font-family: var(--font); }
+  .lang-switch button.active { background: var(--green-dim); color: #07120a; }
+  .hamburger { display: flex; flex-direction: column; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px; cursor: pointer; }
+  .hamburger span { display: block; width: 18px; height: 2px; background: var(--text); border-radius: 2px; }
+
+  .drawer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+  .drawer .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .2s; }
+  .drawer nav { position: absolute; top: 0; right: 0; bottom: 0; width: 260px; max-width: 80vw; background: var(--panel); border-left: 1px solid var(--border); padding: 22px; transform: translateX(100%); transition: transform .22s ease; display: flex; flex-direction: column; gap: 4px; }
+  .drawer.open { pointer-events: auto; }
+  .drawer.open .scrim { opacity: 1; }
+  .drawer.open nav { transform: translateX(0); }
+  .drawer h2 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 12px; }
+  .drawer a.menu { display: block; padding: 10px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14px; }
+  .drawer a.menu:hover { background: var(--panel-2); }
+  .drawer a.menu.active { background: var(--panel-2); border-left: 3px solid var(--green); padding-left: 9px; }
+  .drawer .menu small { color: var(--muted); font-size: 11px; display: block; margin-top: 2px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .stat .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .stat .value { font-size: 24px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .value.green { color: var(--green); } .stat .value.red { color: var(--red); } .stat .value.amber { color: var(--amber); }
+  .bar { height: 6px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin-bottom: 16px; }
+  .bar > div { height: 100%; width: 0%; background: var(--green); transition: width .25s ease; }
+
+  .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  button.btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; transition: background .15s; font-family: var(--font); }
+  button.btn:hover { background: #2a2f37; }
+  button.primary { background: var(--green-dim); color: #07120a; border: none; font-weight: 600; }
+  button.primary:hover { background: var(--green); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  label.f { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+  input[type=number] { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; font-size: 13px; width: 70px; }
+  #status { color: var(--muted); font-size: 13px; }
+
+  .filter-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .chip { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; }
+  .chip.active { color: var(--green); border-color: var(--green); }
+
+  .table { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .table-header, .row { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr 1.2fr .9fr; gap: 10px; padding: 10px 16px; align-items: center; }
+  .table-header { background: var(--panel); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .row { background: var(--panel); border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .tag { padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; justify-self: start; }
+  .tag.working { background: rgba(74,222,128,.14); color: var(--green); }
+  .tag.dead { background: rgba(248,113,113,.14); color: var(--red); }
+  .muted { color: var(--muted); } .ms { font-weight: 600; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+
+  .page { display: none; }
+  .page.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .card p.desc { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .card .row-act { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  textarea { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; line-height: 1.5; resize: vertical; min-height: 320px; }
+  textarea:focus { outline: none; border-color: var(--green-dim); }
+  .editor-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+  .editor-meta .cnt { color: var(--muted); font-size: 12px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 10px 18px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; z-index: 100; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  pre.api { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow-x: auto; }
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .table-header, .row { grid-template-columns: 1.4fr 1fr 1fr; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1 onclick="go('home')">Proxy<span class="dot"> Checker</span></h1>
+      <div class="sub" data-i18n="subtitle">asyncio · multi-protocol · geo + latency</div>
+    </div>
+    <div class="head-right">
+      <span id="status" data-i18n="idle">idle</span>
+      <div class="lang-switch">
+        <button data-lang="en">EN</button>
+        <button data-lang="tr">TR</button>
+        <button data-lang="ru">RU</button>
+      </div>
+      <button class="hamburger" id="ham" aria-label="menu"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <div class="drawer" id="drawer">
+    <div class="scrim" data-close></div>
+    <nav>
+      <h2 data-i18n="menu">Menü</h2>
+      <a href="#/home" class="menu" data-page="home" data-close><span data-i18n="home">Ana Sayfa</span><small data-i18n="homeDesc">Canlı görüntüleyici ve tarama</small></a>
+      <a href="#/export" class="menu" data-page="export" data-close><span data-i18n="export">Export / İndir</span><small data-i18n="exportDesc">Sonuçları dosya olarak indir</small></a>
+      <a href="#/latency" class="menu" data-page="latency" data-close><span data-i18n="testLatency">Test Latency</span><small data-i18n="testLatencyDesc">Çalışan proxyleri yeniden ölç</small></a>
+      <a href="#/editor" class="menu" data-page="editor" data-close><span data-i18n="editor">Proxy Listesi Editörü</span><small data-i18n="editorDesc">proxies.txt dosyasını anlık düzenle</small></a>
+      <a href="#/api" class="menu" data-page="api" data-close><span data-i18n="api">REST API</span><small data-i18n="apiDesc">JSON uçları</small></a>
+    </nav>
+  </div>
+  <section id="page-home" class="page">
+    <div class="stats" id="viewer">
+      <div class="stat"><div class="label" data-i18n="total">Toplam</div><div class="value" id="s-total">0</div></div>
+      <div class="stat"><div class="label" data-i18n="working">Çalışan</div><div class="value green" id="s-working">0</div></div>
+      <div class="stat"><div class="label" data-i18n="dead">Ölü</div><div class="value red" id="s-dead">0</div></div>
+      <div class="stat"><div class="label" data-i18n="avgLatency">Ort. Gecikme</div><div class="value amber" id="s-avg">–</div></div>
+    </div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="toolbar">
+      <button class="btn primary" id="btn"><span data-i18n="scan">Tara</span></button>
+      <label class="f"><span data-i18n="conc">Eşzamanlı</span>
+        <input type="number" id="conc" value="200" min="10" max="2000" />
+      </label>
+      <label class="f"><span data-i18n="timeout">Timeout (sn)</span>
+        <input type="number" id="to" value="6" min="1" max="60" />
+      </label>
+      <button class="btn" id="clear-btn" style="margin-left:auto"><span data-i18n="clear">Clear</span></button>
+    </div>
+    <div class="filter-row">
+      <button class="chip active" data-filter="all">All</button>
+      <button class="chip" data-filter="working" id="chip-working">Working</button>
+      <button class="chip" data-filter="dead" id="chip-dead">Dead</button>
+    </div>
+    <div class="table">
+      <div class="table-header">
+        <div data-i18n="proxy">Proxy</div><div data-i18n="status">Durum</div><div data-i18n="latency">Latency</div>
+        <div data-i18n="country">Ülke</div><div class="hide-sm" data-i18n="anonymity">Anonimlik</div><div class="hide-sm" data-i18n="ip">IP</div>
+      </div>
+      <div id="rows"><div class="empty" data-i18n="noResults">Henüz sonuç yok. Tara butonuna bas.</div></div>
+    </div>
+  </section>
+  <section id="page-export" class="page">
+    <div class="card">
+      <h3 data-i18n="export">Export / İndir</h3>
+      <p class="desc" data-i18n="exportDesc2">Taramada toplanan sonuçları aşağıdaki formatlarda indir.</p>
+      <div class="toolbar">
+        <button class="btn" data-export="txt"><span data-i18n="expWorkingTxt">Çalışan (TXT)</span></button>
+        <button class="btn" data-export="csv"><span data-i18n="expCsv">Tümü (CSV)</span></button>
+        <button class="btn" data-export="json"><span data-i18n="expJson">Tümü (JSON)</span></button>
+      </div>
+      <div class="hint" data-i18n="exportHint">TXT yalnızca çalışan proxyleri içerir; CSV ve JSON tüm sonuçları içerir.</div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="api">REST API</h3>
+      <p class="desc" data-i18n="apiDesc2">Programatik erişim için aşağıdaki uçları kullanabilirsin.</p>
+      <pre class="api" id="api-dump"></pre>
+    </div>
+  </section>
+  <section id="page-latency" class="page">
+    <div class="card">
+      <h3 data-i18n="testLatency">Test Latency</h3>
+      <p class="desc" data-i18n="latencyDesc">Çalışan proxylerin gecikmesini yeniden ölç ve güncelle.</p>
+      <div class="toolbar">
+        <button class="btn primary" id="latency-btn"><span data-i18n="runLatencyTest">Gecikmeyi Yeniden Ölç</span></button>
+        <label class="f"><span data-i18n="latCount">Adet</span>
+          <input type="number" id="lat-count" value="0" min="0" max="5000" title="0 = tümü" />
+        </label>
+      </div>
+      <div id="lat-result" class="hint"></div>
+    </div>
+  </section>
+  <section id="page-editor" class="page">
+    <div class="card">
+      <h3 data-i18n="editor">Proxy Listesi Editörü</h3>
+      <p class="desc" data-i18n="editorDesc">proxies.txt içeriğini canlı düzenle ve kaydet. Satır başına bir proxy.</p>
+      <div class="editor-meta">
+        <span class="cnt" data-i18n="editorCount">0 proxy</span>
+        <div class="toolbar" style="margin:0">
+          <button class="btn" id="ed-reload"><span data-i18n="reload">Yeniden Yükle</span></button>
+          <button class="btn primary" id="ed-save"><span data-i18n="save">Kaydet</span></button>
+        </div>
+      </div>
+      <textarea id="ed-area" spellcheck="false" placeholder="127.0.0.1:8080&#10;socks5://1.2.3.4:1080"></textarea>
+      <div class="hint" data-i18n="editorHint">Format: ip:port, http://ip:port, socks5://ip:port veya socks5h://ip:port</div>
+    </div>
+  </section>
+  <section id="page-api" class="page">
+    <div class="card">
+      <h3 data-i18n="api">REST API</h3>
+      <p class="desc" data-i18n="apiDesc2">Programatik erişim için aşağıdaki uçları kullanabilirsin.</p>
+      <pre class="api">GET  /api/stats        — tüm sonuçlar ve sayaçlar
+POST /api/start        — taramayı başlat {concurrency, timeout}
+GET  /api/export?format=txt|csv|json[&status=working|dead]
+GET  /api/test-latency?count=N&timeout=S
+GET  /api/proxies      — proxies.txt içeriğini oku
+POST /api/proxies      — proxies.txt içeriğini kaydet {content}
+GET  /ws               — canlı sonuç WebSocket</pre>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const I18N = {
+  en: { subtitle:"asyncio · multi-protocol · geo + latency", menu:"Menu", home:"Home", homeDesc:"Live viewer & scanning", export:"Export / Download", exportDesc:"Download results as file", exportDesc2:"Download the collected results in the formats below.", exportHint:"TXT contains only working proxies; CSV and JSON contain all results.", testLatency:"Test Latency", testLatencyDesc:"Re-measure working proxies", latencyDesc:"Re-measure and update latency of working proxies.", runLatencyTest:"Re-measure Latency", latCount:"Count", editor:"Proxy List Editor", editorDesc:"Edit proxies.txt live and save. One proxy per line.", editorCount:"{n} proxies", reload:"Reload", save:"Save", editorHint:"Format: ip:port, http://ip:port, socks5://ip:port or socks5h://ip:port", api:"REST API", apiDesc:"JSON endpoints", apiDesc2:"Use the following endpoints for programmatic access.", total:"Total", working:"Working", dead:"Dead", avgLatency:"Avg Latency", scan:"Scan", clear:"Clear", conc:"Concurrency", timeout:"Timeout (s)", expWorkingTxt:"Working (TXT)", expCsv:"All (CSV)", expJson:"All (JSON)", proxy:"Proxy", status:"Status", latency:"Latency", country:"Country", anonymity:"Anonymity", ip:"IP", noResults:"No results yet. Press Scan.", idle:"idle", running:"scanning…", done:"done ✓", starting:"starting…", all:"All", workingStatus:"Working", deadStatus:"Dead", anonymous:"anonymous", transparent:"transparent", saved:"Saved {n} proxies", loadFailed:"Failed to load", latencyDone:"Latency updated for {n} proxies" },
+  tr: { subtitle:"asyncio · çoklu protokol · geo + hız", menu:"Menü", home:"Ana Sayfa", homeDesc:"Canlı görüntüleyici ve tarama", export:"Export / İndir", exportDesc:"Sonuçları dosya olarak indir", exportDesc2:"Taramada toplanan sonuçları aşağıdaki formatlarda indir.", exportHint:"TXT yalnızca çalışan proxyleri içerir; CSV ve JSON tüm sonuçları içerir.", testLatency:"Test Latency", testLatencyDesc:"Çalışan proxyleri yeniden ölç", latencyDesc:"Çalışan proxylerin gecikmesini yeniden ölç ve güncelle.", runLatencyTest:"Gecikmeyi Yeniden Ölç", latCount:"Adet", editor:"Proxy Listesi Editörü", editorDesc:"proxies.txt içeriğini canlı düzenle ve kaydet. Satır başına bir proxy.", editorCount:"{n} proxy", reload:"Yeniden Yükle", save:"Kaydet", editorHint:"Format: ip:port, http://ip:port, socks5://ip:port veya socks5h://ip:port", api:"REST API", apiDesc:"JSON uçları", apiDesc2:"Programatik erişim için aşağıdaki uçları kullanabilirsin.", total:"Toplam", working:"Çalışan", dead:"Ölü", avgLatency:"Ort. Gecikme", scan:"Tara", clear:"Temizle", conc:"Eşzamanlı", timeout:"Timeout (sn)", expWorkingTxt:"Çalışan (TXT)", expCsv:"Tümü (CSV)", expJson:"Tümü (JSON)", proxy:"Proxy", status:"Durum", latency:"Latency", country:"Ülke", anonymity:"Anonimlik", ip:"IP", noResults:"Henüz sonuç yok. Tara butonuna bas.", idle:"bekliyor", running:"taranıyor…", done:"tamam ✓", starting:"başlatılıyor…", all:"Tümü", workingStatus:"Çalışıyor", deadStatus:"Ölü", anonymous:"anonim", transparent:"şeffaf", saved:"{n} proxy kaydedildi", loadFailed:"Yüklenemedi", latencyDone:"Gecikme {n} proxy için güncellendi" },
+  ru: { subtitle:"asyncio · мульти-протокол · geo + задержка", menu:"Меню", home:"Главная", homeDesc:"Live просмотр и сканирование", export:"Экспорт / Скачать", exportDesc:"Скачать результаты файлом", exportDesc2:"Скачайте собранные результаты в форматах ниже.", exportHint:"TXT содержит только рабочие прокси; CSV и JSON — все результаты.", testLatency:"Тест задержки", testLatencyDesc:"Повторный замер рабочих прокси", latencyDesc:"Повторно измерьте и обновите задержку рабочих прокси.", runLatencyTest:"Перемерить задержку", latCount:"Кол-во", editor:"Редактор списка прокси", editorDesc:"Редактируйте proxies.txt вживую и сохраняйте. Одна прокси на строку.", editorCount:"{n} прокси", reload:"Перезагрузить", save:"Сохранить", editorHint:"Формат: ip:port, http://ip:port, socks5://ip:port или socks5h://ip:port", api:"REST API", apiDesc:"JSON-эндпоинты", apiDesc2:"Используйте следующие эндпоинты для программного доступа.", total:"Всего", working:"Работает", dead:"Мёртв", avgLatency:"Ср. задержка", scan:"Сканировать", clear:"Очистить", conc:"Поток", timeout:"Таймаут (с)", expWorkingTxt:"Работающие (TXT)", expCsv:"Все (CSV)", expJson:"Все (JSON)", proxy:"Прокси", status:"Статус", latency:"Задержка", country:"Страна", anonymity:"Анонимность", ip:"IP", noResults:"Результатов пока нет. Нажмите Сканировать.", idle:"ожидание", running:"сканирование…", done:"готово ✓", starting:"запуск…", all:"Все", workingStatus:"Работает", deadStatus:"Мёртв", anonymous:"аноним", transparent:"прозрачный", saved:"Сохранено {n} прокси", loadFailed:"Ошибка загрузки", latencyDone:"Задержка обновлена для {n} прокси" }
+};
+
+const el = id => document.getElementById(id);
+let lang = 'tr', filter = 'all', results = [], ws = null;
+
+function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
+function tpl(k, n) { return t(k).replace('{n}', n); }
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll('.lang-switch button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  renderChips();
+  updateEditorCount();
+  render();
+}
+
+function renderChips() {
+  el('chip-working').textContent = t('workingStatus');
+  el('chip-dead').textContent = t('deadStatus');
+  document.querySelectorAll('[data-filter]').forEach(c => {
+    if (c.dataset.filter === 'all') c.textContent = t('all');
+    c.classList.toggle('active', c.dataset.filter === filter);
+  });
+}
+
+function go(page) {
+  location.hash = '#/' + page;
+}
+window.addEventListener('hashchange', () => router());
+function router() {
+  const page = (location.hash.replace('#/', '') || 'home').split('?')[0];
+  const valid = ['home', 'export', 'latency', 'editor', 'api'];
+  const cur = valid.includes(page) ? page : 'home';
+  document.querySelectorAll('.page').forEach(s => s.classList.remove('active'));
+  el('page-' + cur).classList.add('active');
+  document.querySelectorAll('.drawer a.menu').forEach(a => a.classList.toggle('active', a.dataset.page === cur));
+  if (cur === 'editor') loadEditor();
+  if (cur === 'export') dumpApi();
+  el('drawer').classList.remove('open');
+}
+
+function statsUI(s) {
+  el('s-total').textContent = s.total || 0;
+  el('s-working').textContent = s.working || 0;
+  el('s-dead').textContent = s.dead || 0;
+  const pct = s.total ? Math.round(((s.working + s.dead) / s.total) * 100) : 0;
+  el('bar').style.width = pct + '%';
+  const wk = results.filter(r => r.status === 'working' && r.latency_ms != null);
+  if (wk.length) { const avg = wk.reduce((a, r) => a + r.latency_ms, 0) / wk.length; el('s-avg').textContent = Math.round(avg) + ' ms'; }
+}
+function visible() { return filter === 'all' ? results : results.filter(r => r.status === filter); }
+function render() {
+  const rows = el('rows'); const list = visible();
+  if (!list.length) { rows.innerHTML = '<div class="empty">' + t('noResults') + '</div>'; return; }
+  rows.innerHTML = list.map(r => `
+    <div class="row">
+      <div class="muted" style="word-break:break-all">${esc(r.proxy)}</div>
+      <div><span class="tag ${r.status}">${r.status === 'working' ? t('workingStatus') : t('deadStatus')}</span></div>
+      <div>${r.latency_ms != null ? '<span class="ms">' + r.latency_ms + '</span> ms' : '<span class="muted">–</span>'}</div>
+      <div>${esc(r.country || '–')}</div>
+      <div class="hide-sm muted">${esc(r.anonymity === 'anonymous' ? t('anonymous') : t('transparent'))}</div>
+      <div class="hide-sm muted">${esc(r.ip || '–')}</div>
+    </div>`).join('');
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(proto + '://' + location.host + '/ws');
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'result') {
+      results.unshift(m.result);
+      if (results.length > 800) results.length = 800;
+      render(); statsUI(m.stats);
+      el('status').textContent = m.stats.running ? t('running') : t('idle');
+    } else if (m.type === 'init') {
+      statsUI(m); el('status').textContent = m.running ? t('running') : t('idle'); el('btn').disabled = m.running;
+    } else if (m.type === 'done') {
+      statsUI(m); el('status').textContent = t('done'); el('btn').disabled = false;
+    }
+  };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+
+el('btn').onclick = async () => {
+  const body = { concurrency: +el('conc').value, timeout: +el('to').value };
+  el('btn').disabled = true; el('status').textContent = t('starting');
+  const res = await fetch('/api/start', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!res.ok) { const j = await res.json(); toast(j.error || 'hata'); el('btn').disabled = false; el('status').textContent = t('idle'); }
+};
+document.querySelectorAll('[data-filter]').forEach(c => { c.onclick = () => { filter = c.dataset.filter; renderChips(); render(); }; });
+
+el('clear-btn').onclick = () => {
+  results = [];
+  filter = 'all';
+  el('s-total').textContent = '0';
+  el('s-working').textContent = '0';
+  el('s-dead').textContent = '0';
+  el('s-avg').textContent = '0 ms';
+  el('bar').style.width = '0%';
+  el('status').textContent = t('idle');
+  renderChips();
+  render();
+};
+
+
+document.querySelectorAll('[data-export]').forEach(b => { b.onclick = () => { const fmt = b.dataset.export; location.href = '/api/export?format=' + fmt + (fmt === 'txt' ? '&status=working' : ''); }; });
+
+el('latency-btn').onclick = async () => {
+  el('latency-btn').disabled = true;
+  const n = el('lat-count') ? +el('lat-count').value : 0;
+  const res = await fetch('/api/test-latency?count=' + n);
+  const j = await res.json();
+  if (j.results) {
+    j.results.forEach(r => { const idx = results.findIndex(x => x.proxy === r.proxy); if (idx >= 0) results[idx].latency_ms = r.latency_ms; });
+    render(); statsUI({ total: el('s-total').textContent, working: el('s-working').textContent, dead: el('s-dead').textContent });
+    el('lat-result').textContent = tpl('latencyDone', j.count);
+  } else { el('lat-result').textContent = j.error || 'error'; }
+  el('latency-btn').disabled = false;
+};
+
+async function loadEditor() {
+  try {
+    const res = await fetch('/api/proxies');
+    const j = await res.json();
+    el('ed-area').value = j.content;
+    updateEditorCount();
+  } catch { toast(t('loadFailed')); }
+}
+function updateEditorCount() {
+  const n = el('ed-area') ? (el('ed-area').value.split('\n').filter(l => l.trim()).length) : 0;
+  const lbl = document.querySelector('[data-i18n="editorCount"]');
+  if (lbl) lbl.textContent = t('editorCount').replace('{n}', n);
+}
+el('ed-area').addEventListener('input', updateEditorCount);
+el('ed-reload').onclick = loadEditor;
+el('ed-save').onclick = async () => {
+  const content = el('ed-area').value;
+  const res = await fetch('/api/proxies', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ content }) });
+  const j = await res.json();
+  if (j.ok) { toast(tpl('saved', j.saved)); updateEditorCount(); } else { toast(j.error || 'error'); }
+};
+
+function dumpApi() {
+  el('api-dump').textContent =
+    "GET  /api/stats            all results + counts\n" +
+    "POST /api/start            start scan {concurrency, timeout}\n" +
+    "GET  /api/export?format=txt|csv|json[&status=working|dead]\n" +
+    "GET  /api/test-latency?count=N&timeout=S\n" +
+    "GET  /api/proxies          read proxies.txt\n" +
+    "POST /api/proxies          save proxies.txt {content}\n" +
+    "GET  /ws                   live results websocket";
+}
+
+let toastT = null;
+function toast(msg) { const el2 = el('toast'); el2.textContent = msg; el2.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el2.classList.remove('show'), 2500); }
+
+document.querySelectorAll('.lang-switch button').forEach(b => { b.onclick = () => { lang = b.dataset.lang; applyLang(); }; });
+const drawer = el('drawer');
+el('ham').onclick = () => drawer.classList.add('open');
+drawer.querySelectorAll('[data-close]').forEach(x => { x.onclick = () => drawer.classList.remove('open'); });
+document.querySelectorAll('.drawer a.menu').forEach(a => { a.onclick = () => { go(a.dataset.page); }; });
+
+applyLang();
+router();
+connect();
+</script>
+</body>
+</html>
